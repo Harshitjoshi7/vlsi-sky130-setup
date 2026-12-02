@@ -2,7 +2,7 @@
     "DESIGN_NAME": "and_gate",
     "VERILOG_FILES": "dir::src/and_gate.v",
     "CLOCK_PERIOD": 10.0,
-    "CLOCK_TREE_SYNTH": false,
+    "RUN_CTS": false,
     "FP_SIZING": "relative",
     "PL_TARGET_DENSITY": 0.3,
     "FP_PDN_MULTILAYER": false
