@@ -40,21 +40,21 @@ source ~/.bashrc
 | **Magic VLSI** (`magic`) | Latest (git build) | IC layout editor, DRC & extraction |
 | **Netgen** (`netgen`) | Latest (git build) | Layout vs Schematic (LVS) checker |
 | **Xschem** (`xschem`) | Latest (git build) | Schematic capture (defaults + SKY130) |
-| **OpenLane 2** (`openlane`) | Latest GitHub (`efabless`) | Automated RTL-to-GDS II flow |
+| **OpenLane** (`openlane`) | Latest GitHub (`The-OpenROAD-Project`) | Automated RTL-to-GDS II flow |
 | **Logisim Evolution** (`logisim`) | 3.9.0 | Educational digital logic GUI |
 | **SKY130A PDK** | SkyWater 130nm | Via `volare` (pre-configured) |
 | **xterm** (`xterm`) | Latest APT | Xschem interactive SPICE console |
 | **Verilator** (`verilator`) | Latest APT | Verilog linter & fast simulator |
 
-### 🆕 OpenLane 2 — always the latest from GitHub
+### 🆕 OpenLane — classic flow from GitHub + Docker
 
-The script clones [`efabless/openlane2`](https://github.com/efabless/openlane2) directly and installs it via `pipx`, so you always get the **newest commit** instead of a potentially stale PyPI release.
+The script clones [`The-OpenROAD-Project/OpenLane`](https://github.com/The-OpenROAD-Project/OpenLane) directly into `~/vlsi-src/OpenLane`, pulls its matching Docker container image, and installs a convenient `openlane` command wrapper in `~/bin/openlane`.
 
 ```bash
-# To update OpenLane 2 later without re-running the full script:
-cd ~/vlsi-src/openlane2
+# To update OpenLane later without re-running the full script:
+cd ~/vlsi-src/OpenLane
 git pull
-pipx upgrade openlane
+make pull-openlane
 ```
 
 ---
@@ -66,7 +66,7 @@ vlsi-sky130-setup/
 ├── vlsi_setup.sh       ← Main installer script (fully idempotent)
 ├── verify.sh           ← Comprehensive 30+ health-check test suite
 ├── synth_sky130.sh     ← Quick Yosys + SKY130 synthesis & GUI schematic script
-├── run_openlane.sh     ← OpenLane 2 runner (synthesis or full RTL-to-GDS)
+├── run_openlane.sh     ← OpenLane runner (synthesis or full RTL-to-GDS)
 ├── examples/
 │   └── and_gate/       ← Ready-to-run AND gate design for OpenLane
 │       ├── config.json
@@ -77,7 +77,7 @@ vlsi-sky130-setup/
 
 ---
 
-## 🚀 Running OpenLane 2 (RTL to GDS II)
+## 🚀 Running OpenLane (RTL to GDS II)
 
 OpenLane automates the entire ASIC flow from Verilog RTL all the way to tape-out-ready GDS II.
 
@@ -97,19 +97,19 @@ An example `and_gate` design is already included under `examples/and_gate`.
 
 ```bash
 # Full flow (Floorplanning, Placement, CTS, Routing, Signoff)
-openlane examples/and_gate
+openlane -design examples/and_gate
 
 # Synthesis only (stops right after Yosys)
-openlane examples/and_gate --to Yosys.Synthesis
+openlane -design examples/and_gate -to synthesis
 ```
 
 ### Inspecting outputs
 - All flow artifacts are placed in `examples/and_gate/runs/<timestamp_run>/`
-- Synthesized gate-level netlist: `runs/<run>/final/nl/and_gate.nl.v`
-- Final GDS II layout: `runs/<run>/final/gds/and_gate.gds`
+- Synthesized gate-level netlist: `runs/<run>/results/synthesis/and_gate.v`
+- Final GDS II layout: `runs/<run>/results/signoff/and_gate.gds`
 - To view the final chip layout in KLayout:
   ```bash
-  klayout examples/and_gate/runs/<run_tag>/final/gds/and_gate.gds
+  klayout examples/and_gate/runs/<run_tag>/results/signoff/and_gate.gds
   ```
 
 ---
@@ -135,7 +135,7 @@ openlane examples/and_gate --to Yosys.Synthesis
 │   ├── magic/
 │   ├── netgen/
 │   ├── xschem/
-│   └── openlane2/      ← OpenLane 2 git clone
+│   └── OpenLane/       ← OpenLane git clone (`The-OpenROAD-Project/OpenLane`)
 ~/bin/logisim           ← Logisim launcher script
 ~/.vlsi_env             ← All PDK env-vars (auto-sourced)
 ~/.magicrc              ← Magic SKY130A auto-load
@@ -156,7 +156,7 @@ yosys --version          # → Yosys version
 ngspice -v               # → Ngspice version
 magic --version          # → Magic version
 xschem --version         # → Xschem version
-openlane --help          # → OpenLane 2 CLI help
+openlane --help          # → OpenLane CLI help
 logisim                  # → Launches Logisim GUI
 ```
 
@@ -175,7 +175,7 @@ logisim                  # → Launches Logisim GUI
 
 The script is **idempotent** for most steps:
 - `git clone` steps will fail safely if the directory already exists (rename `~/vlsi-src/<tool>` to force a fresh build).
-- For **OpenLane 2** specifically, re-running the script will `git pull` the latest and upgrade.
+- For **OpenLane** specifically, re-running the script will `git pull` the latest and pull the matching Docker image.
 
 ---
 

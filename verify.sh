@@ -249,11 +249,16 @@ else
   fail "Netgen: $NETGEN_SETUP missing"
 fi
 
-# ── 5e. OpenLane PDK link ─────────────────────────────────────
+# ── 5e. OpenLane PDK & repo link ─────────────────────────────
 if [ -d "$OPENLANE_PDK_ROOT/sky130A" ]; then
   ok "OpenLane: PDK_ROOT points to valid sky130A"
 else
   fail "OpenLane: OPENLANE_PDK_ROOT/sky130A not found"
+fi
+if [ -f "${OPENLANE_DIR:-$HOME/vlsi-src/OpenLane}/flow.tcl" ]; then
+  ok "OpenLane: flow.tcl present at ${OPENLANE_DIR:-$HOME/vlsi-src/OpenLane}"
+else
+  fail "OpenLane: flow.tcl missing in ${OPENLANE_DIR:-$HOME/vlsi-src/OpenLane}"
 fi
 
 # ================================================================

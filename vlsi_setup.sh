@@ -2,7 +2,7 @@
 # ================================================================
 #  VLSI Full Setup Script — WSL Ubuntu 24
 #  Tools : Icarus Verilog, GTKWave, Yosys, KLayout, Ngspice,
-#          Magic VLSI, Netgen, Xschem, OpenLane 2, Logisim
+#          Magic VLSI, Netgen, Xschem, OpenLane, Logisim
 #  PDK   : SkyWater SKY130A via volare
 #
 #  Run   : chmod +x vlsi_setup.sh && ./vlsi_setup.sh
@@ -230,29 +230,103 @@ else
 fi
 
 # ================================================================
-# PHASE 4a — OpenLane 2 (latest from GitHub, via pipx)
+# PHASE 4a — OpenLane (classic The-OpenROAD-Project/OpenLane)
 # ================================================================
-phase "PHASE 4a : OpenLane 2 (latest from GitHub)"
+phase "PHASE 4a : OpenLane (latest from GitHub)"
 
-if has_cmd openlane; then
-  skip "OpenLane : $(openlane --version 2>&1 | head -1)"
-else
-  cd "$TOOLS_SRC"
-  git_clone_or_pull https://github.com/efabless/openlane2.git openlane2
-  cd openlane2
-
-  if pipx list 2>/dev/null | grep -q "openlane"; then
-    echo "  OpenLane in pipx — upgrading..."
-    pipx upgrade openlane
-  else
-    pipx install .
-  fi
-
-  # Pin click<8.2.0 inside openlane venv to prevent cloup/IntEnumChoice crash
-  pipx runpip openlane install "click<8.2.0" -q
-
-  ok "OpenLane 2 : $(openlane --version 2>&1 | head -1)"
+# Remove OpenLane 2 if previously installed via pipx
+if pipx list 2>/dev/null | grep -q "openlane"; then
+  echo "  Removing OpenLane 2 (pipx)..."
+  pipx uninstall openlane 2>/dev/null || true
 fi
+rm -rf "$TOOLS_SRC/openlane2" 2>/dev/null || true
+
+OPENLANE_DIR="$TOOLS_SRC/OpenLane"
+cd "$TOOLS_SRC"
+git_clone_or_pull https://github.com/The-OpenROAD-Project/OpenLane.git OpenLane
+
+# Pull the official OpenLane Docker image matching this repo commit
+OPENLANE_TAG=$(python3 "$OPENLANE_DIR/dependencies/get_tag.py" 2>/dev/null || echo "")
+if [ -n "$OPENLANE_TAG" ]; then
+  OPENLANE_IMAGE="ghcr.io/the-openroad-project/openlane:${OPENLANE_TAG}"
+else
+  OPENLANE_IMAGE="ghcr.io/the-openroad-project/openlane:latest"
+fi
+
+if has_cmd docker && docker info &>/dev/null; then
+  if docker image inspect "$OPENLANE_IMAGE" &>/dev/null; then
+    skip "OpenLane Docker image ($OPENLANE_TAG)"
+  else
+    echo "  Pulling OpenLane Docker image: $OPENLANE_IMAGE"
+    (cd "$OPENLANE_DIR" && make pull-openlane) || warn "Could not pull OpenLane Docker image (run 'cd $OPENLANE_DIR && make pull-openlane' later)"
+  fi
+else
+  warn "Docker daemon not running — skipping image pull (run 'cd $OPENLANE_DIR && make pull-openlane' after starting Docker)"
+fi
+
+# Create ~/bin/openlane launcher wrapping flow.tcl inside Docker
+cat > "$HOME/bin/openlane" << 'OPENLANE_LAUNCHER'
+#!/usr/bin/env bash
+source "$HOME/.vlsi_env" 2>/dev/null
+OPENLANE_DIR="${OPENLANE_DIR:-$HOME/vlsi-src/OpenLane}"
+PDK_ROOT="${PDK_ROOT:-$HOME/pdk}"
+
+if [ ! -d "$OPENLANE_DIR" ]; then
+  echo "Error: OpenLane directory not found at $OPENLANE_DIR"
+  exit 1
+fi
+
+OPENLANE_TAG=$(python3 "$OPENLANE_DIR/dependencies/get_tag.py" 2>/dev/null || echo "latest")
+OPENLANE_IMAGE="ghcr.io/the-openroad-project/openlane:${OPENLANE_TAG}"
+
+if [ "${1:-}" = "--version" ] || [ "${1:-}" = "-v" ]; then
+  echo "OpenLane ($OPENLANE_TAG) @ $OPENLANE_DIR"
+  exit 0
+fi
+
+if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ] || [ $# -eq 0 ]; then
+  echo "OpenLane CLI Wrapper ($OPENLANE_DIR)"
+  echo "Usage: openlane -design <design_dir> [flow.tcl options...]"
+  echo "       openlane -design examples/and_gate"
+  echo "       openlane -design examples/and_gate -to synthesis"
+  exit 0
+fi
+
+# Resolve design path if -design is passed as a relative path
+ARGS=()
+while [ $# -gt 0 ]; do
+  if [ "$1" = "-design" ] && [ -n "${2:-}" ]; then
+    DESIGN_PATH=$(realpath "$2" 2>/dev/null || echo "$2")
+    ARGS+=("-design" "$DESIGN_PATH")
+    shift 2
+  else
+    ARGS+=("$1")
+    shift
+  fi
+done
+
+DOCKER_GUI_OPTS=""
+if [ -n "${DISPLAY:-}" ] && [ -d /tmp/.X11-unix ]; then
+  DOCKER_GUI_OPTS="-e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix --network host --security-opt seccomp=unconfined"
+fi
+
+exec docker run --rm \
+  -u "$(id -u):$(id -g)" \
+  -v "$OPENLANE_DIR:/openlane" \
+  -v "$OPENLANE_DIR/designs:/openlane/install" \
+  -v "$HOME:$HOME" \
+  -v "$PDK_ROOT:$PDK_ROOT" \
+  -v "$(pwd):$(pwd)" \
+  -w "$(pwd)" \
+  -e "PDK_ROOT=$PDK_ROOT" \
+  -e "PDK=${PDK:-sky130A}" \
+  -e "STD_CELL_LIBRARY=${STD_CELL_LIBRARY:-sky130_fd_sc_hd}" \
+  $DOCKER_GUI_OPTS \
+  "$OPENLANE_IMAGE" \
+  /openlane/flow.tcl "${ARGS[@]}"
+OPENLANE_LAUNCHER
+chmod +x "$HOME/bin/openlane"
+ok "OpenLane ($OPENLANE_TAG) → ~/bin/openlane"
 
 # ================================================================
 # PHASE 4b — Logisim Evolution
@@ -337,6 +411,7 @@ export KLAYOUT_PATH="$PDK_PATH/libs.tech/klayout:${KLAYOUT_PATH:-}"
 export LIBERTY="$PDK_PATH/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"
 export NETGEN_SETUP="$PDK_PATH/libs.tech/netgen/sky130A_setup.tcl"
 export OPENLANE_PDK_ROOT="$PDK_ROOT"
+export OPENLANE_DIR="$HOME/vlsi-src/OpenLane"
 export PATH="$HOME/bin:$HOME/.local/bin:$PATH"
 
 # Windows 11 (WSLg)  → GUI works automatically, nothing needed
@@ -478,7 +553,7 @@ echo "    yosys --version    → Yosys"
 echo "    ngspice -v         → Ngspice"
 echo "    magic --version    → Magic VLSI"
 echo "    xschem --version   → Xschem"
-echo "    openlane --help    → OpenLane 2"
+echo "    openlane --help    → OpenLane"
 echo "    logisim            → Logisim GUI"
 echo ""
 echo "  PDK  : $PDK_ROOT/sky130A"
