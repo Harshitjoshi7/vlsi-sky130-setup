@@ -95,8 +95,10 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
   xterm \
   verilator
 
-# Ensure docker group permissions
+# Fix Docker permission issue & ensure service is running
+sudo groupadd -f docker 2>/dev/null || true
 sudo usermod -aG docker "$USER" 2>/dev/null || true
+sudo service docker start 2>/dev/null || true
 
 # Install / update matplotlib via pip
 pip3 install --break-system-packages matplotlib 2>/dev/null || true
@@ -253,15 +255,20 @@ else
   OPENLANE_IMAGE="ghcr.io/the-openroad-project/openlane:latest"
 fi
 
-if has_cmd docker && docker info &>/dev/null; then
+if has_cmd docker; then
   if docker image inspect "$OPENLANE_IMAGE" &>/dev/null; then
     skip "OpenLane Docker image ($OPENLANE_TAG)"
-  else
+  elif docker info &>/dev/null; then
     echo "  Pulling OpenLane Docker image: $OPENLANE_IMAGE"
     (cd "$OPENLANE_DIR" && make pull-openlane) || warn "Could not pull OpenLane Docker image (run 'cd $OPENLANE_DIR && make pull-openlane' later)"
+  elif sg docker -c "docker info" &>/dev/null; then
+    echo "  Pulling OpenLane Docker image (using docker group): $OPENLANE_IMAGE"
+    sg docker -c "cd '$OPENLANE_DIR' && make pull-openlane" || warn "Could not pull OpenLane Docker image (run 'newgrp docker && cd $OPENLANE_DIR && make pull-openlane' later)"
+  else
+    warn "Docker daemon not running — skipping image pull (run 'sudo docker ps' / 'newgrp docker' then 'cd $OPENLANE_DIR && make pull-openlane')"
   fi
 else
-  warn "Docker daemon not running — skipping image pull (run 'cd $OPENLANE_DIR && make pull-openlane' after starting Docker)"
+  warn "Docker not found — skipping OpenLane image pull"
 fi
 
 # Create ~/bin/openlane launcher wrapping flow.tcl inside Docker

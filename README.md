@@ -114,6 +114,34 @@ openlane -design examples/and_gate -to synthesis
 
 ---
 
+### 🐳 Fix the Docker permission issue (if `openlane` says permission denied)
+
+If you get a Docker permission error when running OpenLane, run these 4 steps:
+
+**Step 1: Check whether Docker is running**
+```bash
+sudo docker ps
+```
+If it displays a table of containers without an error, Docker is running correctly.
+
+**Step 2: Add your user to the Docker group**
+```bash
+sudo groupadd -f docker
+sudo usermod -aG docker $USER
+```
+
+**Step 3: Apply the new permissions**
+```bash
+newgrp docker
+```
+
+**Step 4: Verify Docker without sudo**
+```bash
+docker ps
+```
+
+---
+
 ## 📋 Prerequisites
 
 | Requirement | How to get it |
