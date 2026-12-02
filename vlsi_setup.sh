@@ -248,7 +248,7 @@ cd "$TOOLS_SRC"
 git_clone_or_pull https://github.com/The-OpenROAD-Project/OpenLane.git OpenLane
 
 # Pull the official OpenLane Docker image matching this repo commit
-OPENLANE_TAG=$(python3 "$OPENLANE_DIR/dependencies/get_tag.py" 2>/dev/null || echo "")
+OPENLANE_TAG=$(cd "$OPENLANE_DIR" && python3 ./dependencies/get_tag.py 2>/dev/null || echo "")
 if [ -n "$OPENLANE_TAG" ]; then
   OPENLANE_IMAGE="ghcr.io/the-openroad-project/openlane:${OPENLANE_TAG}"
 else
@@ -292,7 +292,7 @@ if [ ! -d "$OPENLANE_DIR" ]; then
   exit 1
 fi
 
-OPENLANE_TAG=$(python3 "$OPENLANE_DIR/dependencies/get_tag.py" 2>/dev/null || echo "latest")
+OPENLANE_TAG=$(cd "$OPENLANE_DIR" && python3 ./dependencies/get_tag.py 2>/dev/null || echo "latest")
 OPENLANE_IMAGE="ghcr.io/the-openroad-project/openlane:${OPENLANE_TAG}"
 
 if [ "${1:-}" = "--version" ] || [ "${1:-}" = "-v" ]; then

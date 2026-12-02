@@ -258,7 +258,7 @@ fi
 OL_DIR="${OPENLANE_DIR:-$HOME/vlsi-src/OpenLane}"
 if [ -f "$OL_DIR/flow.tcl" ]; then
   ok "OpenLane: flow.tcl present at $OL_DIR"
-  OL_TAG=$(python3 "$OL_DIR/dependencies/get_tag.py" 2>/dev/null || echo "")
+  OL_TAG=$(cd "$OL_DIR" && python3 ./dependencies/get_tag.py 2>/dev/null || echo "")
   if [ -n "$OL_TAG" ] && command -v docker &>/dev/null; then
     OL_IMG="ghcr.io/the-openroad-project/openlane:${OL_TAG}"
     if docker image inspect "$OL_IMG" &>/dev/null || sg docker -c "docker image inspect '$OL_IMG'" &>/dev/null 2>&1; then
