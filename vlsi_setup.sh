@@ -256,25 +256,24 @@ else
 fi
 
 if has_cmd docker; then
-  if [ ! -d "$PDK_ROOT/sky130A/libs.tech" ]; then
-    echo "  SKY130A PDK not found — running OpenLane 'make' (pulls OpenLane image + downloads SKY130 PDK)..."
+  NEED_OPENLANE_MAKE=0
+  if [ ! -f "$OPENLANE_DIR/venv/manifest.txt" ] || [ ! -d "$PDK_ROOT/sky130A/libs.tech" ]; then
+    NEED_OPENLANE_MAKE=1
+  elif ! docker image inspect "$OPENLANE_IMAGE" &>/dev/null && ! sg docker -c "docker image inspect '$OPENLANE_IMAGE'" &>/dev/null 2>&1; then
+    NEED_OPENLANE_MAKE=1
+  fi
+
+  if [ "$NEED_OPENLANE_MAKE" -eq 1 ]; then
+    echo "  Running OpenLane 'make' (pulls Docker image, creates venv, installs SKY130A PDK via ciel)..."
     if docker info &>/dev/null; then
-      (cd "$OPENLANE_DIR" && PDK_ROOT="$PDK_ROOT" PDK=sky130A make) || warn "OpenLane 'make' failed — will fall back to volare in Phase 5"
+      (cd "$OPENLANE_DIR" && PDK_ROOT="$PDK_ROOT" PDK=sky130A make) || warn "OpenLane 'make' failed — check Docker or run 'cd $OPENLANE_DIR && PDK_ROOT=$PDK_ROOT make'"
     elif sg docker -c "docker info" &>/dev/null; then
-      sg docker -c "cd '$OPENLANE_DIR' && PDK_ROOT='$PDK_ROOT' PDK=sky130A make" || warn "OpenLane 'make' failed — will fall back to volare in Phase 5"
+      sg docker -c "cd '$OPENLANE_DIR' && PDK_ROOT='$PDK_ROOT' PDK=sky130A make" || warn "OpenLane 'make' failed — check Docker or run 'newgrp docker && cd $OPENLANE_DIR && PDK_ROOT=$PDK_ROOT make'"
     else
       warn "Docker daemon not running — skipping OpenLane 'make' (run 'sudo docker ps' / 'newgrp docker' then 'cd $OPENLANE_DIR && PDK_ROOT=$PDK_ROOT make')"
     fi
-  elif docker image inspect "$OPENLANE_IMAGE" &>/dev/null; then
-    skip "OpenLane Docker image ($OPENLANE_TAG)"
-  elif docker info &>/dev/null; then
-    echo "  Pulling OpenLane Docker image: $OPENLANE_IMAGE"
-    (cd "$OPENLANE_DIR" && make pull-openlane) || warn "Could not pull OpenLane Docker image (run 'cd $OPENLANE_DIR && make pull-openlane' later)"
-  elif sg docker -c "docker info" &>/dev/null; then
-    echo "  Pulling OpenLane Docker image (using docker group): $OPENLANE_IMAGE"
-    sg docker -c "cd '$OPENLANE_DIR' && make pull-openlane" || warn "Could not pull OpenLane Docker image (run 'newgrp docker && cd $OPENLANE_DIR && make pull-openlane' later)"
   else
-    warn "Docker daemon not running — skipping image pull (run 'sudo docker ps' / 'newgrp docker' then 'cd $OPENLANE_DIR && make pull-openlane')"
+    skip "OpenLane Docker image ($OPENLANE_TAG) + venv + SKY130A PDK"
   fi
 else
   warn "Docker not found — skipping OpenLane setup"
