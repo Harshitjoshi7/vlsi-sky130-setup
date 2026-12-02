@@ -14,7 +14,7 @@
 #    ./run_openlane.sh examples/and_gate -to synthesis
 # ================================================================
 
-source "$HOME/.vlsi_env" 2>/dev/null
+source "$HOME/.vlsi_env" >/dev/null 2>&1
 
 TARGET="${1:-examples/and_gate}"
 shift || true

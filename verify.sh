@@ -249,16 +249,26 @@ else
   fail "Netgen: $NETGEN_SETUP missing"
 fi
 
-# ── 5e. OpenLane PDK & repo link ─────────────────────────────
-if [ -d "$OPENLANE_PDK_ROOT/sky130A" ]; then
-  ok "OpenLane: PDK_ROOT points to valid sky130A"
+# ── 5e. OpenLane installation, Docker image & volare PDK config ─
+if [ -f "$OPENLANE_PDK_ROOT/sky130A/libs.tech/openlane/config.tcl" ]; then
+  ok "OpenLane: volare SKY130A PDK configured ($OPENLANE_PDK_ROOT/sky130A/libs.tech/openlane/config.tcl)"
 else
-  fail "OpenLane: OPENLANE_PDK_ROOT/sky130A not found"
+  fail "OpenLane: SKY130A OpenLane config missing ($OPENLANE_PDK_ROOT/sky130A/libs.tech/openlane/config.tcl)"
 fi
-if [ -f "${OPENLANE_DIR:-$HOME/vlsi-src/OpenLane}/flow.tcl" ]; then
-  ok "OpenLane: flow.tcl present at ${OPENLANE_DIR:-$HOME/vlsi-src/OpenLane}"
+OL_DIR="${OPENLANE_DIR:-$HOME/vlsi-src/OpenLane}"
+if [ -f "$OL_DIR/flow.tcl" ]; then
+  ok "OpenLane: flow.tcl present at $OL_DIR"
+  OL_TAG=$(python3 "$OL_DIR/dependencies/get_tag.py" 2>/dev/null || echo "")
+  if [ -n "$OL_TAG" ] && command -v docker &>/dev/null; then
+    OL_IMG="ghcr.io/the-openroad-project/openlane:${OL_TAG}"
+    if docker image inspect "$OL_IMG" &>/dev/null || sg docker -c "docker image inspect '$OL_IMG'" &>/dev/null 2>&1; then
+      ok "OpenLane: Docker image ready ($OL_IMG)"
+    else
+      warn "OpenLane: Docker image not pulled yet ($OL_IMG) → run: cd $OL_DIR && make pull-openlane"
+    fi
+  fi
 else
-  fail "OpenLane: flow.tcl missing in ${OPENLANE_DIR:-$HOME/vlsi-src/OpenLane}"
+  fail "OpenLane: flow.tcl missing in $OL_DIR"
 fi
 
 # ================================================================

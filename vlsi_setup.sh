@@ -283,7 +283,7 @@ fi
 # Create ~/bin/openlane launcher wrapping flow.tcl inside Docker
 cat > "$HOME/bin/openlane" << 'OPENLANE_LAUNCHER'
 #!/usr/bin/env bash
-source "$HOME/.vlsi_env" 2>/dev/null
+source "$HOME/.vlsi_env" >/dev/null 2>&1
 OPENLANE_DIR="${OPENLANE_DIR:-$HOME/vlsi-src/OpenLane}"
 PDK_ROOT="${PDK_ROOT:-$HOME/pdk}"
 
@@ -396,6 +396,13 @@ else
   echo "  Enabling SKY130A : $LATEST_VER"
   volare enable --pdk sky130 --pdk-root "$PDK_ROOT" "$LATEST_VER"
   ok "PDK installed at $PDK_ROOT/sky130A"
+fi
+
+# Configure OpenLane to use the volare SKY130A PDK
+if [ -f "$PDK_ROOT/sky130A/libs.tech/openlane/config.tcl" ]; then
+  ok "OpenLane SKY130A PDK config verified ($PDK_ROOT/sky130A/libs.tech/openlane/config.tcl)"
+else
+  warn "OpenLane PDK config missing at $PDK_ROOT/sky130A/libs.tech/openlane/config.tcl"
 fi
 
 ok "Phase 5 complete"
