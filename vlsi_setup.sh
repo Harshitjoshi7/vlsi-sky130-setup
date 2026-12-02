@@ -441,6 +441,7 @@ export PATH="$HOME/bin:$HOME/.local/bin:$PATH"
 # export DISPLAY=$(grep -m1 nameserver /etc/resolv.conf | awk '{print $2}'):0.0
 # export LIBGL_ALWAYS_INDIRECT=1
 
+echo "Welcome to Open Source VLSI Suite!"
 echo "[VLSI] SKY130A loaded → $PDK_PATH"
 VLSI_ENV_EOF
 
